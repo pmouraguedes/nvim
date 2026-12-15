@@ -131,10 +131,10 @@ local function narrow(buf, extra)
     return query ~= "" and query .. " and " .. extra or extra
 end
 
--- keys in a thread list, following the Emacs client where it has them: s new
--- search, l narrows the current one, t narrows it to a tag, and q goes back to
--- the list or dashboard it came from instead of closing the tab. u (recent
--- unread mail) is ours, Emacs has no such key
+-- keys in a thread list, the same as in Emacs notmuch: s new search, l narrows
+-- the current one, t narrows it to a tag, and q goes back to the list or
+-- dashboard it came from instead of closing the tab. u (recent unread mail) is
+-- ours, in Emacs that is j u
 vim.api.nvim_create_autocmd("FileType", {
     desc = "Narrow a notmuch search",
     group = vim.api.nvim_create_augroup("notmuch-narrow", { clear = true }),
