@@ -113,3 +113,36 @@ vim.api.nvim_create_user_command("Mail", function()
     vim.t.mail = true
     vim.cmd("Inbox")
 end, { desc = "Open the mail inbox" })
+
+-- s in a thread list starts a new search from the current one, to narrow it,
+-- and q goes back to the list or dashboard it came from instead of closing
+-- the tab
+vim.api.nvim_create_autocmd("FileType", {
+    desc = "Narrow a notmuch search",
+    group = vim.api.nvim_create_augroup("notmuch-narrow", { clear = true }),
+    pattern = "notmuch-threads",
+    callback = function(event)
+        local from = vim.fn.bufnr("#")
+        vim.schedule(function()
+            if not vim.api.nvim_buf_is_valid(event.buf) then
+                return
+            end
+            vim.keymap.set("n", "q", function()
+                local back = vim.api.nvim_buf_is_valid(from)
+                    and vim.tbl_contains({ "notmuch-threads", "notmuch-hello" }, vim.bo[from].filetype)
+                if not back then
+                    return vim.cmd("bwipeout")
+                end
+                vim.api.nvim_win_set_buf(0, from)
+                vim.api.nvim_buf_delete(event.buf, { force = true })
+            end, { buffer = event.buf, desc = "Back to the previous list" })
+        end)
+        vim.keymap.set("n", "s", function()
+            local query = vim.b[event.buf].notmuch_search_query or ""
+            if query:find(" or ") then
+                query = "(" .. query .. ")"
+            end
+            return ":NmSearch " .. (query ~= "" and query .. " and " or "")
+        end, { buffer = event.buf, expr = true, desc = "Narrow the search" })
+    end,
+})
