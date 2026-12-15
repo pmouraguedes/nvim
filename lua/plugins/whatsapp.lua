@@ -66,4 +66,9 @@ client.clear_listeners = function()
     end)
 end
 
-require("whatsapp").setup()
+-- use the bridge from my local clone while its fixes aren't upstream
+local local_bridge = vim.fs.normalize("~/projects/nvim/whatsapp.nvim/dist/bin/wa-bridge")
+
+require("whatsapp").setup({
+    bin = vim.uv.fs_stat(local_bridge) and local_bridge or nil,
+})
