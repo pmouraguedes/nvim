@@ -114,9 +114,21 @@ vim.api.nvim_create_user_command("Mail", function()
     vim.cmd("Inbox")
 end, { desc = "Open the mail inbox" })
 
+-- unread mail older than this is left out by u, same as the count in
+-- dwmblocks (scripts/mail.sh there)
+local unread_max_age = "7days"
+
+local function narrow(buf, extra)
+    local query = vim.b[buf].notmuch_search_query or ""
+    if query:find(" or ") then
+        query = "(" .. query .. ")"
+    end
+    return query ~= "" and query .. " and " .. extra or extra
+end
+
 -- s in a thread list starts a new search from the current one, to narrow it,
--- and q goes back to the list or dashboard it came from instead of closing
--- the tab
+-- u narrows it to recent unread mail, and q goes back to the list or
+-- dashboard it came from instead of closing the tab
 vim.api.nvim_create_autocmd("FileType", {
     desc = "Narrow a notmuch search",
     group = vim.api.nvim_create_augroup("notmuch-narrow", { clear = true }),
@@ -138,11 +150,10 @@ vim.api.nvim_create_autocmd("FileType", {
             end, { buffer = event.buf, desc = "Back to the previous list" })
         end)
         vim.keymap.set("n", "s", function()
-            local query = vim.b[event.buf].notmuch_search_query or ""
-            if query:find(" or ") then
-                query = "(" .. query .. ")"
-            end
-            return ":NmSearch " .. (query ~= "" and query .. " and " or "")
+            return ":NmSearch " .. narrow(event.buf, "")
         end, { buffer = event.buf, expr = true, desc = "Narrow the search" })
+        vim.keymap.set("n", "u", function()
+            vim.cmd("NmSearch " .. narrow(event.buf, "tag:unread and date:" .. unread_max_age .. ".."))
+        end, { buffer = event.buf, desc = "Show only recent unread mail" })
     end,
 })
