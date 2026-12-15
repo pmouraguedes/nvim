@@ -186,6 +186,10 @@
     "vim-table-mode": {
       "rev": "bb025308a45c67c7c8f0763ba37bc2ee3f534df0",
       "src": "https://github.com/dhruvasagar/vim-table-mode"
+    },
+    "whatsapp.nvim": {
+      "rev": "8fc577868e7b1a52ce35d5991f415bbf8feb8bb8",
+      "src": "https://github.com/dwmkerr/whatsapp.nvim"
     }
   }
 }
