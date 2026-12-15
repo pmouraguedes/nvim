@@ -11,6 +11,11 @@ local function debounce(ms, fn)
     end
 end
 
+-- unread mail older than this is left out by u and the unread search, same as
+-- the count in dwmblocks (scripts/mail.sh there)
+local unread_max_age = "7days"
+local recent_unread = "tag:unread and date:" .. unread_max_age .. ".."
+
 -- refresh the unread count in dwmblocks (signal 13, see blocks.h)
 local refresh_bar = debounce(500, function()
     vim.system({ "pkill", "-RTMIN+13", "dwmblocks" })
@@ -37,10 +42,14 @@ local function load()
         maildir_sync_cmd = "mail-sync",
         sync = { sync_mode = "background" },
         render_html_body = true,
+        -- the default saved searches of the Emacs client (minus drafts, which
+        -- aren't synced), but unread is only recent inbox mail, as in the bar
         queries = {
-            { name = "Unread", query = "tag:inbox and tag:unread" },
-            { name = "Flagged", query = "tag:flagged" },
-            { name = "Sent", query = "tag:sent" },
+            { name = "inbox", query = "tag:inbox" },
+            { name = "unread", query = "tag:inbox and " .. recent_unread },
+            { name = "flagged", query = "tag:flagged" },
+            { name = "sent", query = "tag:sent" },
+            { name = "all mail", query = "*" },
         },
     })
     -- setup leaves the options unset when notmuch isn't configured
@@ -114,10 +123,6 @@ vim.api.nvim_create_user_command("Mail", function()
     vim.cmd("Inbox")
 end, { desc = "Open the mail inbox" })
 
--- unread mail older than this is left out by u, same as the count in
--- dwmblocks (scripts/mail.sh there)
-local unread_max_age = "7days"
-
 local function narrow(buf, extra)
     local query = vim.b[buf].notmuch_search_query or ""
     if query:find(" or ") then
@@ -126,9 +131,10 @@ local function narrow(buf, extra)
     return query ~= "" and query .. " and " .. extra or extra
 end
 
--- s in a thread list starts a new search from the current one, to narrow it,
--- u narrows it to recent unread mail, and q goes back to the list or
--- dashboard it came from instead of closing the tab
+-- keys in a thread list, following the Emacs client where it has them: s new
+-- search, l narrows the current one, t narrows it to a tag, and q goes back to
+-- the list or dashboard it came from instead of closing the tab. u (recent
+-- unread mail) is ours, Emacs has no such key
 vim.api.nvim_create_autocmd("FileType", {
     desc = "Narrow a notmuch search",
     group = vim.api.nvim_create_augroup("notmuch-narrow", { clear = true }),
@@ -149,11 +155,15 @@ vim.api.nvim_create_autocmd("FileType", {
                 vim.api.nvim_buf_delete(event.buf, { force = true })
             end, { buffer = event.buf, desc = "Back to the previous list" })
         end)
-        vim.keymap.set("n", "s", function()
+        vim.keymap.set("n", "s", ":NmSearch ", { buffer = event.buf, desc = "New search" })
+        vim.keymap.set("n", "l", function()
             return ":NmSearch " .. narrow(event.buf, "")
         end, { buffer = event.buf, expr = true, desc = "Narrow the search" })
+        vim.keymap.set("n", "t", function()
+            return ":NmSearch " .. narrow(event.buf, "tag:")
+        end, { buffer = event.buf, expr = true, desc = "Narrow the search to a tag" })
         vim.keymap.set("n", "u", function()
-            vim.cmd("NmSearch " .. narrow(event.buf, "tag:unread and date:" .. unread_max_age .. ".."))
+            vim.cmd("NmSearch " .. narrow(event.buf, recent_unread))
         end, { buffer = event.buf, desc = "Show only recent unread mail" })
     end,
 })
