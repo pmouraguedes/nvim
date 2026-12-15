@@ -62,16 +62,28 @@ local function load()
         end
     end
 
-    -- opening a thread from a search marks it read
+    -- opening a thread from a search marks it read, and q goes back to the
+    -- search (the plugin's q wipes the buffer, closing the mail tab with it)
     local show_thread = nm.show_thread
     nm.show_thread = function(s)
+        local from = vim.api.nvim_get_current_buf()
         if s == nil and vim.bo.filetype == "notmuch-threads" then
             local record = require("notmuch.search").get_record(0)
             if record and vim.tbl_contains(record.tags or {}, "unread") then
                 tag.thread_rm_tag("unread")
             end
         end
-        return show_thread(s)
+        local res = show_thread(s)
+        local buf = vim.api.nvim_get_current_buf()
+        if buf ~= from then
+            vim.keymap.set("n", "q", function()
+                if vim.api.nvim_buf_is_valid(from) then
+                    vim.api.nvim_win_set_buf(0, from)
+                end
+                vim.api.nvim_buf_delete(buf, { force = true })
+            end, { buffer = buf, desc = "Back to the thread list" })
+        end
+        return res
     end
 
     loaded = true
