@@ -85,6 +85,10 @@
       "rev": "328186b65409afc85412295e7583537d75003ece",
       "src": "https://github.com/fredrikaverpil/neotest-golang"
     },
+    "notmuch.nvim": {
+      "rev": "eeefd3d11da355e03ff5c166b48c96fe4331ab3e",
+      "src": "https://github.com/yousefakbar/notmuch.nvim"
+    },
     "nvim-dap": {
       "rev": "844fb68fb8716fb85e68e133668f4f195ac7aa5f",
       "src": "https://github.com/mfussenegger/nvim-dap"

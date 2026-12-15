@@ -1,0 +1,103 @@
+-- Mail through notmuch: mbsync keeps ~/.local/share/mail in sync with Gmail
+-- (the mail-sync script and timer in dotfiles), msmtp sends.
+vim.pack.add({
+    { src = "https://github.com/yousefakbar/notmuch.nvim" },
+})
+
+local function debounce(ms, fn)
+    local timer = assert(vim.uv.new_timer())
+    return function()
+        timer:start(ms, 0, fn)
+    end
+end
+
+-- refresh the unread count in dwmblocks (signal 13, see blocks.h)
+local refresh_bar = debounce(500, function()
+    vim.system({ "pkill", "-RTMIN+13", "dwmblocks" })
+end)
+
+-- push read/archive changes to Gmail soon, rather than on the next timer run
+local push = debounce(10000, function()
+    vim.system({ "mail-sync", "-q" })
+end)
+
+local function changed()
+    refresh_bar()
+    push()
+end
+
+-- setup asks notmuch for its config, so only do it the first time mail is opened
+local loaded = false
+local function load()
+    if loaded then
+        return true
+    end
+    local nm = require("notmuch")
+    nm.setup({
+        maildir_sync_cmd = "mail-sync",
+        sync = { sync_mode = "background" },
+        render_html_body = true,
+        queries = {
+            { name = "Unread", query = "tag:inbox and tag:unread" },
+            { name = "Flagged", query = "tag:flagged" },
+            { name = "Sent", query = "tag:sent" },
+        },
+    })
+    -- setup leaves the options unset when notmuch isn't configured
+    if not require("notmuch.config").options then
+        return false
+    end
+
+    -- tag changes go to the maildir flags, so mbsync carries them to Gmail
+    local tag = require("notmuch.tag")
+    for _, name in ipairs({
+        "thread_add_tag", "thread_rm_tag", "thread_toggle_tag", "delete_threads",
+        "msg_add_tag", "msg_rm_tag", "msg_toggle_tag",
+    }) do
+        local fn = tag[name]
+        tag[name] = function(...)
+            local res = fn(...)
+            changed()
+            return res
+        end
+    end
+
+    -- opening a thread from a search marks it read
+    local show_thread = nm.show_thread
+    nm.show_thread = function(s)
+        if s == nil and vim.bo.filetype == "notmuch-threads" then
+            local record = require("notmuch.search").get_record(0)
+            if record and vim.tbl_contains(record.tags or {}, "unread") then
+                tag.thread_rm_tag("unread")
+            end
+        end
+        return show_thread(s)
+    end
+
+    loaded = true
+    return true
+end
+
+-- :Mail goes to the mail tab, opening the inbox in a new one the first time
+vim.api.nvim_create_user_command("Mail", function()
+    if not load() then
+        return
+    end
+    for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+        if vim.t[tab].mail then
+            vim.api.nvim_set_current_tabpage(tab)
+            return
+        end
+    end
+    -- reuse the empty tab nvim starts with
+    local empty = #vim.api.nvim_tabpage_list_wins(0) == 1
+        and vim.api.nvim_buf_get_name(0) == ""
+        and not vim.bo.modified
+        and vim.api.nvim_buf_line_count(0) == 1
+        and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == ""
+    if not empty then
+        vim.cmd("tabnew")
+    end
+    vim.t.mail = true
+    vim.cmd("Inbox")
+end, { desc = "Open the mail inbox" })
