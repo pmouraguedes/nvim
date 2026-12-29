@@ -22,14 +22,8 @@ vim.pack.add({
     { src = "https://github.com/dwmkerr/whatsapp.nvim" },
 })
 
--- the actual plugin lives in dist/; use my local clone (Lua and bridge) while
--- its fixes aren't upstream, as long as its bridge is built
-local local_dist = vim.fs.normalize("~/projects/nvim/whatsapp.nvim/dist")
-if vim.uv.fs_stat(local_dist .. "/bin/wa-bridge") then
-    vim.opt.rtp:append(local_dist)
-else
-    vim.opt.rtp:append(vim.pack.get({ "whatsapp.nvim" })[1].path .. "/dist")
-end
+-- the actual plugin lives in dist/
+vim.opt.rtp:append(vim.pack.get({ "whatsapp.nvim" })[1].path .. "/dist")
 
 -- never show as online: turn every presence request into "offline"
 -- (side effect: no typing indicators, WhatsApp only sends those to online devices)

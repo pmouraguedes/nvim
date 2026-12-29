@@ -8,6 +8,10 @@
       "rev": "141e5b4cb5df51e659fc039e25d227360f4dffcd",
       "src": "https://github.com/okuuva/auto-save.nvim"
     },
+    "codecompanion.nvim": {
+      "rev": "652e3584987ba559151b36c359e1bc918e46541f",
+      "src": "https://github.com/olimorris/codecompanion.nvim"
+    },
     "conform.nvim": {
       "rev": "d016443b1275c990cb7b278777e1129ee403191f",
       "src": "https://github.com/stevearc/conform.nvim"
@@ -192,7 +196,7 @@
       "src": "https://github.com/dhruvasagar/vim-table-mode"
     },
     "whatsapp.nvim": {
-      "rev": "8fc577868e7b1a52ce35d5991f415bbf8feb8bb8",
+      "rev": "0a23c737dea0002596e2ce4e622c24aaee3d76a6",
       "src": "https://github.com/dwmkerr/whatsapp.nvim"
     }
   }
