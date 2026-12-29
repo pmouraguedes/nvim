@@ -51,11 +51,51 @@ local function load()
             { name = "sent", query = "tag:sent" },
             { name = "all mail", query = "*" },
         },
+        -- the default columns, with narrower tags to leave room for the subject
+        search = {
+            columns = {
+                { field = "date", width = 12 },
+                { field = "count", width = 7, align = "right" },
+                { field = "authors", width = 24 },
+                { field = "subject", width = "fill", min_width = 20 },
+                { field = "tags", width = 16 },
+            },
+        },
     })
     -- setup leaves the options unset when notmuch isn't configured
     if not require("notmuch.config").options then
         return false
     end
+
+    -- the plugin draws read and unread threads alike: make unread ones bold and
+    -- grey out the rest. The unread and inbox tags are left out of the list, K
+    -- still shows them
+    local render = require("notmuch.search.render")
+    local render_rows = render.render
+    render.render = function(records, ...)
+        local shown = vim.tbl_map(function(record)
+            return vim.tbl_extend("force", record, {
+                tags = vim.tbl_filter(function(tag)
+                    return tag ~= "unread" and tag ~= "inbox"
+                end, record.tags or {}),
+            })
+        end, records)
+        local result = render_rows(shown, ...)
+        for _, span in ipairs(result.highlights) do
+            local record = records[result.rows[span.row + 1]]
+            if record then
+                local tags = record.tags or {}
+                if vim.tbl_contains(tags, "unread") then
+                    span.group = { span.group, "MailUnread" }
+                elseif not vim.tbl_contains(tags, "flagged") then
+                    span.group = "MailRead"
+                end
+            end
+        end
+        return result
+    end
+    vim.api.nvim_set_hl(0, "MailUnread", { default = true, bold = true })
+    vim.api.nvim_set_hl(0, "MailRead", { default = true, link = "Comment" })
 
     -- tag changes go to the maildir flags, so mbsync carries them to Gmail
     local tag = require("notmuch.tag")
